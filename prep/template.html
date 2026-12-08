@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Fold / Focus — Molecular Interaction Atlas</title>
+  <style>
+    :root {
+      --paper: #f7f4ed;
+      --panel: #fffdfa;
+      --canvas: #142b38;
+      --ink: #1a3038;
+      --muted: #52646b;
+      --rule: #d9dfda;
+      --soft: #eee9dd;
+      --protein: #1b7285;
+      --target: #b38239;
+      --contact: #a85136;
+      --chain-d: #695b83;
+      --star: #976529;
+      --shadow: 0 16px 44px rgba(29, 47, 50, .065);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      color: var(--ink);
+      background: var(--paper);
+      font-family: "Segoe UI", "Aptos", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--star); outline-offset: 3px; }
+    .app-shell { max-width: 1760px; padding: 0 28px 26px; margin: auto; }
+    .topbar {
+      min-height: 90px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .brand { display: flex; align-items: center; gap: 13px; flex: none; }
+    .brand-mark {
+      position: relative; width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 11px;
+      transform: rotate(-13deg);
+    }
+    .brand-mark::before, .brand-mark::after { content: ""; position: absolute; border-radius: 50%; background: var(--contact); }
+    .brand-mark::before { width: 9px; height: 9px; left: 5px; top: 5px; }
+    .brand-mark::after { width: 6px; height: 6px; right: 5px; bottom: 6px; background: var(--protein); }
+    .brand-name { font-size: 18px; letter-spacing: -.045em; font-weight: 800; line-height: 1; }
+    .brand-name span { color: var(--contact); }
+    .brand-caption { margin-top: 5px; font-size: 9px; letter-spacing: .18em; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .topline { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 11px; letter-spacing: .04em; }
+    .topline strong { color: var(--ink); font-weight: 700; }
+    .top-pill { color: #246455; border: 1px solid #b7d4c8; background: #e9f3eb; padding: 8px 10px; border-radius: 99px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .heading-row { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 18px 0 16px; }
+    .eyebrow { font-size: 10px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--contact); }
+    h1 { font-size: clamp(26px, 3vw, 38px); margin: 5px 0 5px; letter-spacing: -.055em; line-height: 1.1; font-weight: 750; }
+    .heading-row p { margin: 0; color: var(--muted); font-size: 12px; }
+    .heading-note { max-width: 280px; color: var(--muted); text-align: right; line-height: 1.55; font-size: 11px; }
+    .workspace { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 14px; height: max(1050px, calc(100vh - 210px)); }
+    .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 17px; box-shadow: var(--shadow); min-width: 0; }
+    .sidebar { padding: 19px 15px 18px; display: flex; flex-direction: column; }
+    .section-kicker { color: var(--muted); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; font-weight: 800; }
+    .section-title { font-size: 15px; letter-spacing: -.02em; font-weight: 750; margin: 5px 0 0; }
+    .structure-list { display: grid; gap: 8px; margin-top: 17px; }
+    .structure-card { border: 1px solid var(--rule); border-radius: 11px; background: #fff; text-align: left; width: 100%; padding: 13px 12px; transition: border-color .18s, background .18s, transform .18s; }
+    .structure-card:hover { border-color: #abc7bd; transform: translateY(-1px); }
+    .structure-card.active { border-color: #70a69b; background: #eef6f1; box-shadow: inset 3px 0 var(--protein); }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card-num { color: var(--contact); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+    .card-id { font-family: Consolas, "Cascadia Mono", monospace; font-size: 10px; color: var(--muted); }
+    .card-name { margin-top: 9px; font-size: 13px; font-weight: 750; letter-spacing: -.02em; line-height: 1.25; }
+    .card-detail { margin-top: 4px; color: var(--muted); line-height: 1.35; font-size: 11px; }
+    .card-bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 11px; font-size: 10px; color: var(--muted); }
+    .mini-dots { display: flex; gap: 3px; }
+    .mini-dots i { width: 5px; height: 5px; display: block; border-radius: 50%; background: var(--protein); }
+    .mini-dots i:nth-child(2) { background: var(--target); }
+    .mini-dots i:nth-child(3) { background: var(--contact); }
+    .sidebar-rule { border-top: 1px solid var(--rule); margin: 20px 0 17px; }
+    .control-group { margin-top: 13px; }
+    .control-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+    .control-head label { font-size: 11px; font-weight: 750; }
+    .control-head small { color: var(--muted); font-size: 10px; }
+    .style-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .style-btn { padding: 8px 4px; border-radius: 7px; border: 1px solid var(--rule); background: #fff; color: #526970; font-size: 10px; white-space: nowrap; transition: background .15s, color .15s, border-color .15s; }
+    .style-btn:hover { border-color: var(--protein); }
+    .style-btn.active { color: #fff; border-color: var(--ink); background: var(--ink); }
+    .sidebar-foot { margin-top: auto; padding: 17px 2px 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .sidebar-foot strong { color: var(--ink); }
+    .stage { position: relative; overflow: hidden; background: var(--canvas); min-height: 0; }
+    .stage::before { content: ""; position: absolute; inset: 0; opacity: .35; pointer-events: none; background-image: radial-gradient(#9ebdb5 0.7px, transparent .7px); background-size: 21px 21px; }
+    #viewer { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .viewer-badge { position: absolute; top: 21px; left: 23px; z-index: 2; pointer-events: none; }
+    .viewer-badge .id { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; background: rgba(255,255,255,.91); border: 1px solid #d5e2dc; border-radius: 7px; font: 700 11px Consolas, monospace; letter-spacing: .05em; }
+    .viewer-badge .id i { width: 7px; height: 7px; background: var(--protein); border-radius: 50%; }
+    .viewer-badge .desc { margin-top: 10px; max-width: 280px; font-size: 11px; color: #4e6670; line-height: 1.5; text-shadow: 0 1px #fff; }
+    .stage-actions { display: flex; gap: 7px; position: absolute; top: 20px; right: 20px; z-index: 3; }
+    .icon-btn { border: 1px solid #d3e0da; background: rgba(255,255,255,.91); color: var(--ink); padding: 8px 11px; border-radius: 8px; font-size: 10px; font-weight: 750; white-space: nowrap; transition: background .15s, transform .15s; }
+    .icon-btn:hover { background: #fff; transform: translateY(-1px); }
+    .stage-bottom { position: absolute; bottom: 20px; left: 20px; right: 20px; z-index: 2; display: flex; align-items: end; justify-content: space-between; gap: 10px; pointer-events: none; }
+    .legend { background: rgba(255,255,255,.92); border: 1px solid #d5e2dc; border-radius: 10px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 12px; max-width: 430px; box-shadow: 0 8px 18px rgba(19,47,53,.04); }
+    .legend span { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #4e6670; white-space: nowrap; }
+    .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+    .legend .protein { background: var(--protein); }
+    .legend .target { background: var(--target); }
+    .legend .contact { background: var(--contact); }
+    .gesture-tip { color: #587078; background: rgba(255,255,255,.83); border: 1px solid #d5e2dc; border-radius: 7px; padding: 8px 10px; font-size: 10px; white-space: nowrap; }
+    .viewer-loading { position: absolute; inset: 0; z-index: 5; background: rgba(238,242,239,.82); display: grid; place-items: center; transition: opacity .25s; }
+    .viewer-loading.hidden { opacity: 0; pointer-events: none; }
+    .loading-card { background: #fff; border: 1px solid var(--rule); border-radius: 10px; padding: 17px 20px; box-shadow: var(--shadow); color: var(--muted); font-size: 12px; }
+    .loading-card strong { display: block; color: var(--ink); margin-bottom: 4px; }
+    .inspector { padding: 20px 17px; display: flex; flex-direction: column; min-height: 0; }
+    .inspect-top { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+    .contact-count { font-size: 31px; line-height: 1; letter-spacing: -.06em; font-weight: 750; }
+    .contact-count span { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: 0; margin-left: 4px; }
+    .distance-badge { background: #f8efe8; border: 1px solid #efd1c2; color: #ad563e; font: 800 11px Consolas, monospace; padding: 7px 8px; border-radius: 6px; }
+    .inspector-intro { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 11px 0 16px; }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 11px 0; margin-bottom: 15px; gap: 8px; }
+    .switch-row label { font-weight: 700; font-size: 11px; }
+    .switch-row small { display: block; color: var(--muted); font-weight: 400; font-size: 10px; margin-top: 2px; }
+    .switch { width: 34px; height: 20px; border: none; border-radius: 99px; background: #b2c3bd; padding: 3px; transition: background .15s; }
+    .switch::before { content: ""; width: 14px; height: 14px; background: #fff; border-radius: 50%; display: block; transition: transform .15s; }
+    .switch.on { background: var(--protein); }
+    .switch.on::before { transform: translateX(14px); }
+    .search { width: 100%; padding: 10px 11px; border: 1px solid var(--rule); border-radius: 8px; color: var(--ink); outline: none; background: #fbfcfa; font-size: 11px; }
+    .search::placeholder { color: #9aabae; }
+    .filter-row { display: flex; gap: 5px; margin: 10px 0 8px; }
+    .filter-btn { border: 1px solid var(--rule); background: #fff; color: var(--muted); border-radius: 5px; padding: 5px 8px; font-size: 10px; font-weight: 750; }
+    .filter-btn.active { border-color: var(--protein); color: #236473; background: #e8f3f3; }
+    .list-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 9px; letter-spacing: .12em; font-weight: 800; text-transform: uppercase; margin: 4px 2px 6px; }
+    .residue-list { overflow: auto; flex: 1; min-height: 175px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #c9d9d4 transparent; }
+    .residue-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px; border: 0; border-bottom: 1px solid #edf1ee; background: transparent; text-align: left; border-radius: 5px; }
+    .residue-item:hover, .residue-item.active { background: #f0f6f2; }
+    .residue-item.active { box-shadow: inset 3px 0 var(--contact); }
+    .residue-name { display: block; font-size: 11px; font-weight: 800; font-family: Consolas, "Cascadia Mono", monospace; }
+    .residue-sub { display: block; font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .residue-distance { color: #925943; font-size: 11px; font-family: Consolas, monospace; white-space: nowrap; }
+    .empty-results { color: var(--muted); font-size: 11px; line-height: 1.5; padding: 18px 5px; }
+    .detail-card { margin-top: 13px; padding: 13px 12px; border: 1px solid #e9d4c8; border-radius: 10px; background: #fbf5f0; min-height: 74px; }
+    .detail-card .detail-kicker { color: #a7604a; font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .detail-card .detail-name { font-size: 14px; font-weight: 750; margin: 3px 0; }
+    .detail-card .detail-copy { font-size: 10px; line-height: 1.45; color: #776c67; }
+    .footer { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; padding: 16px 2px 0; gap: 12px; }
+    .footer strong { color: var(--ink); }
+    @media (max-width: 1170px) {
+      .workspace { grid-template-columns: 225px minmax(0, 1fr) 260px; }
+      .app-shell { padding-inline: 16px; }
+      .sidebar { padding-inline: 12px; }
+      .inspector { padding-inline: 13px; }
+    }
+    @media (max-width: 930px) {
+      .workspace { grid-template-columns: 1fr 290px; grid-template-rows: auto 720px; height: auto; }
+      .sidebar { grid-column: 1 / -1; display: block; }
+      .structure-list { grid-template-columns: repeat(3, 1fr); }
+      .sidebar-rule, .sidebar-foot { display: none; }
+      .sidebar-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 15px; }
+      .control-group { margin: 0; }
+      .stage, .inspector { height: 720px; min-height: 0; }
+      .constellation-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .constellation-nav::before { display: none; }
+    }
+    @media (max-width: 780px) {
+      .topbar { min-height: 74px; }
+      .topline > span:not(.top-pill) { display: none; }
+      .heading-row { margin-block: 18px 14px; }
+      .heading-note { display: none; }
+      .workspace { display: flex; flex-direction: column; }
+      .stage { order: -1; height: 500px; min-height: 500px; }
+      .sidebar { order: 0; }
+      .inspector { order: 1; height: auto; min-height: 0; }
+      .residue-list { flex: none; max-height: 280px; }
+      .structure-list { gap: 5px; }
+      .structure-card { padding: 10px 8px; }
+      .card-name { font-size: 11px; }
+      .card-detail, .card-bottom { display: none; }
+      .stage-bottom { bottom: 10px; left: 10px; right: 10px; }
+      .gesture-tip { display: none; }
+      .viewer-badge { top: 13px; left: 13px; }
+      .stage-actions { top: 12px; right: 12px; }
+      .icon-btn { padding: 8px; }
+      .footer { flex-direction: column; }
+    }
+    @media (max-width: 560px) {
+      .structure-list, .sidebar-controls { grid-template-columns: minmax(0, 1fr); }
+      .sidebar-controls { gap: 16px; }
+      .style-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .structure-card { padding: 11px 12px; }
+      .card-top { justify-content: flex-start; }
+      .card-name { margin-top: 4px; font-size: 12px; }
+    }
+    @media (max-width: 360px) {
+      .top-pill { display: none; }
+    }
+    /* A quiet constellation in the controls leaves the 3D structure unobstructed. */
+    .topbar { position: relative; }
+    .topbar::after { content: ""; position: absolute; right: 12%; bottom: 10px; width: 74px; height: 38px; opacity: .5; pointer-events: none; background: radial-gradient(circle at 12% 70%, var(--star) 0 1px, transparent 2px), radial-gradient(circle at 72% 12%, var(--star) 0 1px, transparent 2px), linear-gradient(155deg, transparent 43%, rgba(151,101,41,.3) 44% 45%, transparent 46%); }
+    .heading-row { animation: arrive .48s ease-out both; }
+    @keyframes arrive { from { opacity: .7; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .eyebrow, .section-kicker, .card-num { color: var(--star); }
+    .section-kicker { font-size: 11px; }
+    .section-title { font-size: 17px; }
+    .constellation-nav { position: relative; display: grid; gap: 3px; margin-bottom: 19px; padding: 8px; background: #f7f1e6; border: 1px solid #e5ddcf; border-radius: 12px; }
+    .orbit-link { position: relative; min-height: 36px; display: flex; align-items: center; padding: 7px 6px 7px 37px; border-radius: 8px; color: var(--muted); text-decoration: none; text-align: left; font-size: 11px; font-weight: 750; transition: transform .15s ease, color .15s ease, background .15s ease; }
+    .orbit-link::before { content: ""; position: absolute; left: 11px; top: calc(50% - 6px); display: block; width: 12px; height: 12px; background: #aab6ae; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); transition: transform .15s ease, background .15s ease; }
+    .orbit-link[aria-current="location"] { color: var(--ink); background: var(--panel); }
+    .orbit-link[aria-current="location"]::before { background: var(--star); }
+    .structure-card { position: relative; min-height: 106px; background: var(--panel); transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+    .structure-card.active { background: #f1f5ef; border-color: #8daaa0; }
+    .structure-card.active::after, .residue-item.active::after { content: "✦"; position: absolute; top: 9px; right: 10px; color: var(--star); font-size: 13px; }
+    .structure-card.active::after { right: 43px; }
+    .card-num, .card-id, .card-detail, .card-bottom { font-size: 11px; }
+    .card-name { font-size: 14px; }
+    .control-head label { font-size: 12px; }
+    .control-head small { font-size: 11px; }
+    .style-btn { min-height: 34px; font-size: 11px; white-space: normal; line-height: 1.18; transition: transform .15s ease, background .15s ease, color .15s ease, border-color .15s ease; }
+    .sidebar-foot { padding: 12px; margin-top: auto; border: 1px solid #e8decc; border-radius: 10px; background: #faf5ea; font-size: 11px; min-height: 66px; }
+    .sidebar-foot strong { color: var(--star); }
+    .icon-btn { min-height: 40px; font-size: 11px; }
+    .stage::before { opacity: .16; }
+    .viewer-badge .desc, .inspector-intro, .legend span { font-size: 12px; }
+    .viewer-badge .desc { display: table; padding: 6px 8px; background: rgba(255,253,250,.92); border-radius: 7px; text-shadow: none; }
+    .contact-count span, .residue-distance, .residue-name, .filter-btn, .search, .switch-row label { font-size: 12px; }
+    .switch-row small, .residue-sub, .detail-card .detail-copy { font-size: 11px; }
+    .list-head, .detail-card .detail-kicker { font-size: 10px; }
+    .filter-btn { min-height: 36px; padding-inline: 10px; }
+    .residue-item { position: relative; min-height: 50px; padding-right: 26px; transition: background .15s ease, transform .15s ease; }
+    .residue-item.active { background: #f7efe8; }
+    .detail-card { background: #fbf4e9; border-color: #e6d5bd; }
+    .detail-card .detail-name { font-size: 15px; }
+    .footer { font-size: 11px; }
+    .mobile-structure-switch { display: none; }
+    .pointer-halo { position: fixed; top: 0; left: 0; z-index: 20; pointer-events: none; color: var(--star); font-size: 19px; line-height: 1; opacity: 0; transform: translate3d(-50px,-50px,0); transition: opacity .12s ease; text-shadow: 0 2px 8px #fff; }
+    .pointer-halo.visible { opacity: 1; }
+    .pointer-halo[data-kind="inspect"] { font-size: 15px; color: var(--contact); }
+    @media (hover: hover) and (pointer: fine) {
+      .orbit-link:hover { color: var(--ink); background: var(--panel); transform: translateY(-1px); }
+      .orbit-link:hover::before { background: var(--star); transform: scale(1.12); }
+      .structure-card:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(24,48,56,.09); }
+      .style-btn:not(.active):hover, .filter-btn:hover, .icon-btn:hover { transform: translateY(-1px); background: #f5f0e6; }
+      .residue-item:hover { transform: translateX(2px); }
+    }
+    .structure-card:active, .style-btn:active, .filter-btn:active, .icon-btn:active { transform: translateY(1px) scale(.985); }
+    @media (max-width: 780px) {
+      .constellation-nav { display: none; }
+      .pointer-halo { display: none; }
+      .mobile-structure-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 12px; padding: 8px; border: 1px solid var(--rule); border-radius: 13px; background: rgba(255,253,250,.96); box-shadow: 0 6px 22px rgba(20,47,51,.08); }
+      .mobile-structure-switch button { min-width: 0; min-height: 44px; border-radius: 8px; border: 1px solid transparent; color: var(--muted); background: transparent; font-size: 12px; font-weight: 750; }
+      .mobile-structure-switch button[aria-pressed="true"] { background: #f0f4ef; border-color: #9db5ab; color: var(--ink); }
+      .sidebar-foot { display: block; margin-top: 15px; }
+      .style-btn, .filter-btn, .icon-btn { min-height: 44px; }
+      .structure-card { min-height: 0; }
+      .footer { line-height: 1.45; }
+    }
+    /* The dark observation window makes the live structure the primary visual. */
+    .heading-row {
+      position: relative; overflow: hidden; isolation: isolate; min-height: 172px;
+      align-items: center; padding: 25px 36px; border: 1px solid #385165; border-radius: 17px;
+      color: #f7f1e7; background: #162d3b;
+    }
+    .heading-row::after {
+      content: ""; position: absolute; z-index: -1; inset: 0 0 0 47%; pointer-events: none;
+      background:
+        radial-gradient(circle at 76% 24%, #efc985 0 2px, transparent 3px),
+        radial-gradient(circle at 59% 63%, #efc985 0 1px, transparent 2px),
+        radial-gradient(circle at 32% 36%, #efc985 0 2px, transparent 3px),
+        radial-gradient(circle at 91% 78%, #efc985 0 1px, transparent 2px),
+        radial-gradient(ellipse at 81% 60%, rgba(81,127,139,.25), transparent 66%);
+      opacity: .85;
+    }
+    .heading-row .eyebrow { color: #e6c18a; letter-spacing: .19em; }
+    .heading-row h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(34px, 3.6vw, 52px); letter-spacing: -.045em; font-weight: 400; margin: 8px 0 9px; }
+    .heading-row p, .heading-note { color: #d6e1dd; font-size: 13px; }
+    .heading-note { position: relative; padding-right: 25px; text-align: left; line-height: 1.7; letter-spacing: .02em; }
+    .heading-note span { position: absolute; right: 0; top: -16px; color: #f2c374; font-size: 26px; }
+    .stage { border-color: #315164; background: var(--canvas); }
+    .stage::before { inset: 14px; z-index: 1; border: 1px solid rgba(223,226,206,.13); border-radius: 9px; background: none; opacity: 1; }
+    .stage::after {
+      content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background:
+        radial-gradient(circle at 8% 18%, rgba(247,216,158,.8) 0 1px, transparent 2px),
+        radial-gradient(circle at 90% 21%, rgba(247,216,158,.8) 0 1px, transparent 2px),
+        radial-gradient(circle at 16% 85%, rgba(247,216,158,.75) 0 1px, transparent 2px),
+        radial-gradient(circle at 83% 78%, rgba(247,216,158,.7) 0 1px, transparent 2px);
+    }
+    .viewer-badge .id, .legend, .gesture-tip, .icon-btn { color: #f7f2e8; background: rgba(17,40,52,.89); border-color: #496573; }
+    .viewer-badge .id { gap: 10px; letter-spacing: .1em; }
+    .viewer-badge .id i { background: #f2c374; }
+    .id-prefix { color: #d7c8aa; font: 700 10px "Segoe UI", sans-serif; letter-spacing: .12em; }
+    .viewer-badge .desc { max-width: 300px; color: #e2e9e3; background: rgba(17,40,52,.86); border: 1px solid #496573; }
+    .legend { box-shadow: 0 8px 18px rgba(0,0,0,.12); }
+    .legend span, .gesture-tip { color: #e4e9e6; }
+    .legend .protein { background: #58bdc3; }
+    .legend .target { background: #f2c374; }
+    .legend .contact { background: #eb9175; }
+    .icon-btn:hover { background: #284554; color: #fff; }
+    .loading-card { color: #e2e9e3; background: #1c3848; border-color: #496573; }
+    .loading-card strong { color: #fff; }
+    .viewer-loading { background: rgba(17,40,52,.87); }
+    .structure-card.active { background: #eff5f3; border-color: #57979a; box-shadow: inset 3px 0 #287e87; }
+    .mobile-structure-switch button[aria-pressed="true"] { background: #e4efef; border-color: #7fa5a8; }
+    .control-tooltip {
+      position: fixed; z-index: 21; pointer-events: none; width: max-content; max-width: min(255px, calc(100vw - 24px));
+      padding: 11px 13px; color: #f7f3e9; background: #173240; border: 1px solid #bba478; border-radius: 9px;
+      box-shadow: 0 12px 30px rgba(16,33,42,.2); font-size: 12px; line-height: 1.45;
+      opacity: 0; visibility: hidden; transition: opacity .12s ease, visibility .12s;
+    }
+    .control-tooltip.visible { opacity: 1; visibility: visible; }
+    .control-tooltip::before { content: "✦  FIELD NOTE"; display: block; color: #f1cb88; font-size: 10px; letter-spacing: .11em; font-weight: 800; margin-bottom: 4px; }
+    @media (max-width: 780px) {
+      .heading-row { min-height: 178px; padding: 23px 20px; }
+      .heading-row h1 { font-size: clamp(30px, 8vw, 37px); }
+      .heading-row p { font-size: 12px; line-height: 1.5; }
+      .control-tooltip, .id-prefix { display: none; }
+      .viewer-badge .desc { max-width: 240px; margin-top: 38px; }
+      .sidebar #appearanceSection { margin-top: 22px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .heading-row { animation: none; }
+      .pointer-halo { display: none; }
+      *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="Fold Focus Molecular Interaction Atlas">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div><div class="brand-name">fold<span>/</span>focus</div><div class="brand-caption">Molecular interaction atlas</div></div>
+      </div>
+      <div class="topline"><span>THREE STRUCTURES <strong>·</strong> ONE CLOSER LOOK</span><span class="top-pill">100% OFFLINE</span></div>
+    </header>
+
+    <div class="heading-row">
+      <div><div class="eyebrow">A FIELD ATLAS / 2027</div><h1>Where molecules meet.</h1><p>Trace fluorescence, drug binding, and protein recognition — one contact at a time.</p></div>
+      <div class="heading-note">Three structures.<br>One closer look.<span aria-hidden="true">✦</span></div>
+    </div>
+
+    <nav class="mobile-structure-switch" aria-label="Quick structure switch">
+      <button type="button" data-structure="1EMA" aria-label="Show GFP structure 1EMA" aria-pressed="true">✦ GFP</button>
+      <button type="button" data-structure="1M17" aria-label="Show EGFR structure 1M17" aria-pressed="false">EGFR</button>
+      <button type="button" data-structure="1BRS" aria-label="Show barnase and barstar structure 1BRS" aria-pressed="false">1BRS</button>
+    </nav>
+    <main class="workspace">
+      <aside class="panel sidebar" aria-label="Structure and representation controls">
+        <nav class="constellation-nav" aria-label="Explore the viewer">
+          <a class="orbit-link" href="#collectionSection" aria-current="location">01 &nbsp; Choose a structure</a>
+          <a class="orbit-link" href="#appearanceSection">02 &nbsp; Shape the view</a>
+          <a class="orbit-link" href="#interfaceSection">03 &nbsp; Trace the contacts</a>
+        </nav>
+        <div class="section-kicker" id="collectionSection">01 / Collection</div><div class="section-title">Choose a structure</div>
+        <div class="structure-list" id="structureList"></div>
+        <div class="sidebar-rule"></div>
+        <div class="section-kicker" id="appearanceSection">02 / Appearance</div><div class="section-title">Build the view</div>
+        <div class="sidebar-controls">
+          <div class="control-group"><div class="control-head"><label>Protein</label><small>primary</small></div><div class="style-grid" id="proteinStyles"></div></div>
+          <div class="control-group"><div class="control-head"><label id="targetStyleLabel">Chromophore</label><small>highlight</small></div><div class="style-grid" id="targetStyles"></div></div>
+        </div>
+        <div class="sidebar-foot"><strong>✦ FIELD NOTE</strong><div id="contextHintText" role="status" aria-live="polite" aria-atomic="true">Hover over a control for a quick explanation. Drag the structure to rotate it.</div></div>
+      </aside>
+
+      <section class="panel stage" aria-label="Interactive molecular viewer">
+        <div id="viewer"></div>
+        <div class="viewer-badge"><div class="id"><i></i><span class="id-prefix">NOW OBSERVING</span><span id="viewId">1EMA</span></div><div class="desc" id="viewDescription"></div></div>
+        <div class="stage-actions"><button class="icon-btn" id="resetView" title="Reset camera" data-hint="Return to a view of the whole structure.">↺ &nbsp;Reset view</button><button class="icon-btn" id="exportView" title="Save a PNG screenshot" data-hint="Save a picture of your current molecular view.">↓ &nbsp;Export PNG</button></div>
+        <div class="stage-bottom"><div class="legend" id="legend"></div><div class="gesture-tip">DRAG ROTATE &nbsp;·&nbsp; SCROLL ZOOM &nbsp;·&nbsp; CLICK INSPECT</div></div>
+        <div class="viewer-loading" id="viewerLoading"><div class="loading-card"><strong>Preparing the view</strong><span id="loadingMessage">Loading the local structure…</span></div></div>
+      </section>
+
+      <aside class="panel inspector" id="interfaceSection" aria-label="Contact residue inspector">
+        <div class="inspect-top"><div><div class="section-kicker">03 / Interface</div><div class="section-title">Contact residues</div></div><div class="distance-badge">≤ 5 Å</div></div>
+        <div class="contact-count" id="contactCount">—<span>residues</span></div>
+        <p class="inspector-intro" id="contactIntro"></p>
+        <div class="switch-row"><div><label for="highlightToggle">Show contacts</label><small>Heavy atoms within 5 Å</small></div><button class="switch on" id="highlightToggle" role="switch" aria-checked="true" aria-label="Show contact residue highlights"></button></div>
+        <input class="search" id="contactSearch" type="search" placeholder="Find residue or number…" aria-label="Find contact residue">
+        <div class="filter-row" id="chainFilters"></div>
+        <div class="list-head"><span>Residue / chain</span><span>Min. distance</span></div>
+        <div class="residue-list" id="residueList" role="list"></div>
+        <div class="detail-card" id="detailCard"><div class="detail-kicker">INSPECT A CONTACT</div><div class="detail-name">Select a residue</div><div class="detail-copy">Choose any item above to focus the 3D view and read its nearest heavy-atom distance.</div></div>
+      </aside>
+    </main>
+    <footer class="footer"><div><strong>FOLD / FOCUS</strong> &nbsp;·&nbsp; Structures: RCSB PDB 1EMA, 1M17, 1BRS &nbsp;·&nbsp; Viewer: 3Dmol.js</div><div>Locally bundled. No network requests.</div></footer>
+  </div>
+
+  <div class="pointer-halo" id="pointerHalo" aria-hidden="true">✦</div>
+  <div class="control-tooltip" id="controlTooltip" aria-hidden="true"></div>
+
+  <!-- Bundled third-party license: 
+__3DMOL_LICENSE__
+  -->
+  <script>
+__3DMOL_SOURCE__
+  </script>
+  <script>
+  // Prepared with prep/build_data.py. No network access is used at runtime.
+  const DATA = __EMBEDDED_DATA__;
+  const META = {
+    "1EMA": { number: "01", name: "Green fluorescent protein", short: "GFP · fluorescence", description: "A covalent CRO chromophore tucked inside the GFP beta barrel.", targetName: "Chromophore", targetLegend: "CRO chromophore", intro: "A residue touches the CRO chromophore when any non-hydrogen atom is within 5 Å." },
+    "1M17": { number: "02", name: "EGFR + erlotinib", short: "Kinase · drug binding", description: "Erlotinib (AQ4) nestled in the EGFR kinase binding pocket.", targetName: "Drug ligand", targetLegend: "AQ4 ligand", intro: "These amino acids line the pocket around the bound AQ4 drug molecule." },
+    "1BRS": { number: "03", name: "Barnase + barstar", short: "Protein · recognition", description: "Two protein chains meet at a highly specific molecular interface.", targetName: "Barstar / chain D", targetLegend: "Barstar · chain D", intro: "Interface residues on chain A or D are within 5 Å of the opposite chain." }
+  };
+  const STYLES = [
+    ["cartoon", "Cartoon"], ["stick", "Stick"], ["ball", "Ball & stick"],
+    ["sphere", "Sphere"], ["surface", "Surface"], ["line", "Line"]
+  ];
+  function targetStylesFor(id) { return id === "1BRS" ? STYLES : STYLES.filter(([value]) => value !== "cartoon"); }
+  const COLORS = { protein: "#58bdc3", target: "#f2c374", contact: "#eb9175", chainD: "#c4a8de" };
+  const STYLE_HINTS = {
+    cartoon: "Show the overall protein fold as a ribbon.", stick: "Show bonds to inspect nearby atoms.",
+    ball: "Show atom positions and bonds together.", sphere: "Show the space occupied by atoms.",
+    surface: "Show the shape of the molecular surface.", line: "Show bonds with minimal visual weight."
+  };
+  const DEFAULT_HINT = "Hover over a control for a quick explanation. Drag the structure to rotate it.";
+  const state = { id: "1EMA", proteinStyle: "cartoon", targetStyle: "ball", showContacts: true, filter: "all", search: "", selected: null };
+  let viewer = null;
+  let currentModel = null;
+
+  const $ = (id) => document.getElementById(id);
+  const color = () => COLORS;
+  const keyOf = (r) => `${r.chain}:${r.resi}:${r.icode || ""}`;
+  const resSel = (r) => ({ chain: r.chain, resi: r.resi });
+  const targetSel = (data) => state.id === "1BRS" ? { chain: "D" } : { chain: "A", resn: data.target.resn };
+  const allContacts = () => DATA[state.id].contacts;
+
+  function styleSpec(name, hue) {
+    if (name === "cartoon") return { cartoon: { color: hue } };
+    if (name === "stick") return { stick: { radius: .20, color: hue } };
+    if (name === "ball") return { stick: { radius: .14, color: hue }, sphere: { scale: .30, color: hue } };
+    if (name === "sphere") return { sphere: { scale: .92, color: hue } };
+    if (name === "line") return { line: { linewidth: 1.6, color: hue } };
+    return { cartoon: { color: hue, opacity: .62 } };
+  }
+
+  function setBusy(message, busy = true) {
+    $("loadingMessage").textContent = message;
+    $("viewerLoading").classList.toggle("hidden", !busy);
+  }
+
+  function renderStructureCards() {
+    $("structureList").innerHTML = Object.entries(META).map(([id, meta]) => `
+      <button class="structure-card ${id === state.id ? "active" : ""}" type="button" data-structure="${id}" aria-pressed="${id === state.id}" data-hint="${meta.description}">
+        <div class="card-top"><span class="card-num">${meta.number} / STRUCTURE</span><span class="card-id">${id}</span></div>
+        <div class="card-name">${meta.name}</div><div class="card-detail">${meta.short}</div>
+        <div class="card-bottom"><span>${DATA[id].contacts.length} contact residues</span><span class="mini-dots"><i></i><i></i><i></i></span></div>
+      </button>`).join("");
+        document.querySelectorAll("#structureList [data-structure]").forEach(btn => btn.addEventListener("click", () => loadStructure(btn.dataset.structure)));
+    document.querySelectorAll(".mobile-structure-switch [data-structure]").forEach(btn => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.structure === state.id));
+    });
+  }
+
+  function renderStyleButtons() {
+    for (const kind of ["protein", "target"]) {
+      const active = kind === "protein" ? state.proteinStyle : state.targetStyle;
+      const node = $(kind === "protein" ? "proteinStyles" : "targetStyles");
+      const styles = kind === "target" ? targetStylesFor(state.id) : STYLES;
+      node.innerHTML = styles.map(([value, label]) => `<button type="button" class="style-btn ${value === active ? "active" : ""}" data-style="${value}" aria-pressed="${value === active}" data-hint="${STYLE_HINTS[value]}">${label}</button>`).join("");
+      node.querySelectorAll("[data-style]").forEach(btn => btn.addEventListener("click", () => {
+        if (kind === "protein") state.proteinStyle = btn.dataset.style;
+        else state.targetStyle = btn.dataset.style;
+        renderStyleButtons();
+        applyVisuals();
+      }));
+    }
+  }
+
+  function renderLegend() {
+    const meta = META[state.id];
+    const targetText = state.id === "1BRS" ? "Barstar · chain D" : meta.targetLegend;
+    const targetColor = state.id === "1BRS" ? ` style="background:${color().chainD}"` : "";
+    $("legend").innerHTML = `<span><i class="protein"></i>${state.id === "1BRS" ? "Barnase · chain A" : "Protein"}</span><span><i class="target"${targetColor}></i>${targetText}</span><span><i class="contact"></i>Contact residues</span>`;
+  }
+
+  function renderFilters() {
+    const options = state.id === "1BRS" ? [["all", "All"], ["A", "Chain A"], ["D", "Chain D"]] : [["all", "All contacts"]];
+    $("chainFilters").innerHTML = options.map(([value, label]) => `<button type="button" class="filter-btn ${state.filter === value ? "active" : ""}" data-filter="${value}" aria-pressed="${state.filter === value}">${label}</button>`).join("");
+    $("chainFilters").querySelectorAll("[data-filter]").forEach(btn => btn.addEventListener("click", () => {
+      state.filter = btn.dataset.filter;
+      renderFilters(); renderResidueList();
+    }));
+  }
+
+  function filteredContacts() {
+    const query = state.search.trim().toLowerCase();
+    return allContacts().filter(r => (state.filter === "all" || r.chain === state.filter) &&
+      (!query || `${r.resn} ${r.resi} ${r.chain} ${r.chain}${r.resi}`.toLowerCase().includes(query)));
+  }
+
+  function renderResidueList() {
+    const rows = filteredContacts();
+    $("residueList").innerHTML = rows.length ? rows.map(r => `
+      <button class="residue-item ${state.selected && keyOf(state.selected) === keyOf(r) ? "active" : ""}" type="button" data-residue="${keyOf(r)}" role="listitem" data-hint="Focus ${r.resn} ${r.resi} on chain ${r.chain}; nearest distance ${r.distance.toFixed(2)} Å.">
+        <span><span class="residue-name">${r.resn} ${r.resi}${r.icode || ""}</span><span class="residue-sub">CHAIN ${r.chain}</span></span>
+        <span class="residue-distance">${r.distance.toFixed(2)} Å</span>
+      </button>`).join("") : '<div class="empty-results">No residues match this search. Try a residue name or number.</div>';
+    $("residueList").querySelectorAll("[data-residue]").forEach(btn => btn.addEventListener("click", () => {
+      const residue = allContacts().find(r => keyOf(r) === btn.dataset.residue);
+      if (residue) selectResidue(residue);
+    }));
+  }
+
+  function renderDetail() {
+    if (!state.selected) {
+      $("detailCard").innerHTML = '<div class="detail-kicker">INSPECT A CONTACT</div><div class="detail-name">Select a residue</div><div class="detail-copy">Choose any item above to focus the 3D view and read its nearest heavy-atom distance.</div>';
+      return;
+    }
+    const r = state.selected;
+    $("detailCard").innerHTML = `<div class="detail-kicker">SELECTED / CHAIN ${r.chain}</div><div class="detail-name">${r.resn} ${r.resi}${r.icode || ""} <span style="color:var(--contact)">·</span> ${r.distance.toFixed(2)} Å</div><div class="detail-copy">Minimum distance between a heavy atom in this residue and a heavy atom in ${state.id === "1BRS" ? "the opposite chain" : META[state.id].targetLegend}.</div>`;
+  }
+
+  function showLabels() {
+    if (!viewer) return;
+    viewer.removeAllLabels();
+    if (!state.showContacts) return;
+    const labels = [];
+    for (const candidate of [...allContacts()].sort((a, b) => a.distance - b.distance)) {
+      const separated = labels.every(r => {
+        const d2 = ["x", "y", "z"].reduce((sum, axis) => sum + (candidate.position[axis] - r.position[axis]) ** 2, 0);
+        return d2 >= 72.25;
+      });
+      if (separated) labels.push(candidate);
+      if (labels.length === 5) break;
+    }
+    if (state.selected && !labels.some(r => keyOf(r) === keyOf(state.selected))) labels.push(state.selected);
+    for (const r of labels) {
+      const isSelected = state.selected && keyOf(state.selected) === keyOf(r);
+      viewer.addLabel(`${r.resn} ${r.resi}`, {
+        position: r.position, font: "Arial", fontSize: isSelected ? 14 : 11,
+        fontColor: isSelected ? "#ffffff" : "#17333b",
+        backgroundColor: isSelected ? color().contact : "#ffffff",
+        backgroundOpacity: isSelected ? .96 : .83,
+        borderColor: isSelected ? color().contact : "#bed2cc", borderThickness: 1,
+        padding: 3, inFront: true
+      });
+    }
+  }
+
+  function applyVisuals() {
+    if (!viewer || !currentModel) return;
+    const data = DATA[state.id];
+    const c = color();
+    viewer.removeAllSurfaces();
+    viewer.removeAllShapes();
+    viewer.setStyle({}, {});
+    const primary = { chain: "A" };
+    const target = targetSel(data);
+    viewer.setStyle(primary, styleSpec(state.proteinStyle, c.protein));
+    viewer.setStyle(target, styleSpec(state.targetStyle, state.id === "1BRS" ? c.chainD : c.target));
+    if (state.proteinStyle === "surface") {
+      viewer.addSurface($3Dmol.SurfaceType.VDW, { opacity: .45, color: c.protein }, { chain: "A", hetflag: false });
+    }
+    if (state.targetStyle === "surface") {
+      viewer.addSurface($3Dmol.SurfaceType.VDW, { opacity: .55, color: state.id === "1BRS" ? c.chainD : c.target }, target);
+    }
+    if (state.showContacts) {
+      for (const r of data.contacts) viewer.addStyle(resSel(r), { stick: { radius: .18, color: c.contact } });
+    }
+    if (state.selected) {
+      viewer.addStyle(resSel(state.selected), { stick: { radius: .24, color: c.contact } });
+      viewer.addSphere({ center: state.selected.position, radius: .34, color: c.contact, opacity: .9 });
+    }
+    showLabels();
+    viewer.render();
+  }
+
+  function selectResidue(residue) {
+    const keepFocus = document.activeElement?.matches("#residueList [data-residue]");
+    state.selected = residue;
+    renderResidueList(); renderDetail(); applyVisuals();
+    if (keepFocus) $("residueList").querySelector(`[data-residue="${keyOf(residue)}"]`)?.focus({ preventScroll: true });
+    viewer.zoomTo({ ...resSel(residue), expand: 15 }, 500);
+    viewer.render();
+  }
+
+  function resetView() {
+    state.selected = null;
+    renderResidueList(); renderDetail(); applyVisuals();
+    viewer.zoomTo(state.id === "1BRS" ? {} : { chain: "A" }, 500);
+    viewer.render();
+  }
+
+  function loadStructure(id) {
+    if (!DATA[id]) return;
+    setBusy(`Rendering ${id} from bundled PDB coordinates…`);
+    state.id = id;
+    if (!targetStylesFor(id).some(([style]) => style === state.targetStyle)) state.targetStyle = "ball";
+    state.selected = null;
+    state.filter = "all";
+    state.search = "";
+    $("contactSearch").value = "";
+    $("viewId").textContent = id;
+    $("viewDescription").textContent = META[id].description;
+    $("targetStyleLabel").textContent = META[id].targetName;
+    $("contactCount").innerHTML = `${DATA[id].contacts.length}<span>residues</span>`;
+    $("contactIntro").textContent = META[id].intro;
+    renderStructureCards(); renderStyleButtons(); renderLegend(); renderFilters(); renderResidueList(); renderDetail();
+    try {
+      viewer.removeAllModels(); viewer.removeAllSurfaces(); viewer.removeAllLabels(); viewer.removeAllShapes();
+      currentModel = viewer.addModel(DATA[id].pdb, "pdb");
+      viewer.setClickable({}, true, atom => {
+        const found = DATA[state.id].contacts.find(r => r.chain === atom.chain && String(r.resi) === String(atom.resi));
+        if (found) selectResidue(found);
+      });
+      applyVisuals();
+      viewer.zoomTo(id === "1BRS" ? {} : { chain: "A" });
+      viewer.render();
+      requestAnimationFrame(() => setBusy("Ready", false));
+    } catch (error) {
+      console.error(error);
+      setBusy(`Unable to render the local structure: ${error.message}`, true);
+    }
+  }
+
+  function setupGuidance() {
+    document.querySelectorAll(".mobile-structure-switch [data-structure]").forEach(btn => {
+      btn.addEventListener("click", () => loadStructure(btn.dataset.structure));
+    });
+    document.querySelectorAll(".orbit-link").forEach(link => link.addEventListener("click", () => {
+      document.querySelectorAll(".orbit-link").forEach(item => item.removeAttribute("aria-current"));
+      link.setAttribute("aria-current", "location");
+    }));
+    const note = $("contextHintText");
+    const halo = $("pointerHalo");
+    const tooltip = $("controlTooltip");
+    const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
+    const motionOkay = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hideGuidance = () => { halo.classList.remove("visible"); tooltip.classList.remove("visible"); };
+    document.querySelector(".app-shell").addEventListener("pointerover", event => {
+      note.textContent = event.target.closest("[data-hint]")?.dataset.hint || DEFAULT_HINT;
+    });
+    document.querySelector(".app-shell").addEventListener("focusin", event => {
+      note.textContent = event.target.closest("[data-hint]")?.dataset.hint || DEFAULT_HINT;
+    });
+    document.querySelector(".app-shell").addEventListener("pointermove", event => {
+      if (!finePointer.matches || !motionOkay() || innerWidth <= 780) { hideGuidance(); return; }
+      const hint = event.target.closest("[data-hint]");
+      tooltip.classList.toggle("visible", Boolean(hint));
+      if (hint) {
+        tooltip.textContent = hint.dataset.hint;
+        tooltip.style.left = `${Math.max(12, Math.min(event.clientX + 24, innerWidth - 268))}px`;
+        tooltip.style.top = `${Math.max(12, event.clientY + 95 < innerHeight ? event.clientY + 22 : event.clientY - 100)}px`;
+      }
+      const interactive = event.target.closest(".structure-card, .style-btn, .residue-item, .orbit-link");
+      halo.classList.toggle("visible", Boolean(interactive));
+      if (!interactive) return;
+      halo.dataset.kind = interactive.matches(".residue-item") ? "inspect" : "star";
+      halo.textContent = halo.dataset.kind === "inspect" ? "◇" : "✦";
+      halo.style.transform = `translate3d(${event.clientX + 15}px, ${event.clientY + 11}px, 0)`;
+    });
+    document.body.addEventListener("pointerleave", hideGuidance);
+    document.querySelector(".app-shell").addEventListener("pointerleave", () => {
+      hideGuidance();
+      if (!document.activeElement?.matches("[data-hint]")) note.textContent = DEFAULT_HINT;
+    });
+    document.querySelector(".app-shell").addEventListener("focusout", () => {
+      requestAnimationFrame(() => { if (!document.activeElement?.closest("[data-hint]")) note.textContent = DEFAULT_HINT; });
+    });
+  }
+  function setup() {
+    if (!window.$3Dmol) {
+      setBusy("3Dmol.js did not load from the embedded script.", true);
+      return;
+    }
+    try {
+      viewer = $3Dmol.createViewer("viewer", { backgroundColor: "#142b38", antialias: true });
+      setupGuidance();
+      $("highlightToggle").addEventListener("click", () => {
+        state.showContacts = !state.showContacts;
+        $("highlightToggle").classList.toggle("on", state.showContacts);
+        $("highlightToggle").setAttribute("aria-checked", String(state.showContacts));
+        applyVisuals();
+      });
+      $("contactSearch").addEventListener("input", event => { state.search = event.target.value; renderResidueList(); });
+      $("resetView").addEventListener("click", resetView);
+      $("exportView").addEventListener("click", () => {
+        try {
+          const uri = viewer.pngURI();
+          const link = document.createElement("a");
+          link.download = `fold-focus-${state.id}.png`; link.href = uri;
+          document.body.appendChild(link); link.click(); link.remove();
+        } catch (error) { alert(`Could not export this view: ${error.message}`); }
+      });
+      loadStructure("1EMA");
+    } catch (error) {
+      console.error(error);
+      setBusy(`WebGL could not start: ${error.message}`, true);
+    }
+  }
+  window.addEventListener("DOMContentLoaded", setup);
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
